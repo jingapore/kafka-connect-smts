@@ -1,0 +1,71 @@
+//| mvnDeps: ["com.lihaoyi::mill-contrib-versionfile:$MILL_VERSION"]
+package build
+
+import mill.*
+import mill.contrib.versionfile.VersionFileModule
+import mill.javalib.SonatypeCentralPublishModule
+import mill.javalib.publish.{PomSettings, VersionControl}
+import mill.kotlinlib.*
+import mill.kotlinlib.publish.{Developer, License}
+import os.Path
+
+trait MyKotlinModule extends KotlinModule {
+  def kotlinVersion = "2.3.0"
+
+  def mvnDeps = Seq(
+    mvn"org.apache.logging.log4j:log4j-slf4j2-impl:2.24.3"
+  )
+
+  def compileMvnDeps = Seq(
+    mvn"org.apache.kafka:connect-api:4.1.0",
+  )
+
+  trait MyKotlinTests extends KotlinTests, TestModule.Junit5 {
+
+    def mvnDeps = Seq(
+      mvn"org.apache.kafka:kafka-clients:3.5.1",
+      mvn"org.apache.logging.log4j:log4j-slf4j2-impl:2.24.3",
+    )
+  }
+
+  object test extends MyKotlinTests
+}
+
+object common extends MyKotlinModule {
+}
+
+object clonefield extends MyKotlinModule {
+  def moduleDeps = Seq(common)
+
+  def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.apache.kafka:connect-transforms:4.1.0")
+}
+
+object tzconverter extends MyKotlinModule {
+  def moduleDeps = Seq(common)
+}
+
+object versionFile extends VersionFileModule {
+  def moduleDir: Path = mill.api.BuildCtx.workspaceRoot
+
+  def currentVersionString: Task.Simple[String] = Task {
+    currentVersion().toString
+  }
+}
+
+object smts extends MyKotlinModule with SonatypeCentralPublishModule {
+  def sources =
+    super.sources() ++ common.sources() ++ clonefield.sources() ++ tzconverter.sources()
+
+  def mvnDeps =
+    super.mvnDeps() ++ common.mvnDeps() ++ clonefield.mvnDeps() ++ tzconverter.mvnDeps()
+
+  def artifactName = "kafkaConnectSmts"
+
+  def publishVersion = versionFile.currentVersionString()
+
+  def pomSettings = PomSettings(description = "A collection of Kafka Connect single-meesage-transforms written in Kotlin",
+    organization = "dev.jingsong", url = "https://github.com/jingapore/kafka-connect-smts",
+    licenses = Seq(License.MIT), versionControl = VersionControl.github("jingapore", "kafka-connect-smts"),
+    developers = Seq(Developer("jingapore", "JS", "https://jingsong.dev")))
+
+}
