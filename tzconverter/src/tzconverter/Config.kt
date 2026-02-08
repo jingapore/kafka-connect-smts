@@ -1,4 +1,4 @@
-package dev.jingsong.kafkaConnectSmts.common
+package dev.jingsong.kafkaConnectSmts.tzconverter
 
 import java.text.SimpleDateFormat
 import java.time.ZoneId
